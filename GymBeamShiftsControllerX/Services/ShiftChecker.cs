@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
 using GymBeamShiftsControllerX.Models;
+using Microsoft.Data.Sqlite;
 using OpenQA.Selenium;
 using OpenQA.Selenium.Support.UI;
 using SeleniumExtras.WaitHelpers;
@@ -17,19 +18,26 @@ namespace GymBeamShiftsControllerX.Services
         private readonly Action<string> _queueNotification;
         private readonly Action<string, bool> _queueConfirmation;
         private readonly HashSet<string> _skippedNewWorkerShiftIds = new(StringComparer.Ordinal);
+        private readonly ShiftReminderService? _reminders;
+        private readonly TimeSpan _confirmationRecheckDelay;
+        private static readonly TimeSpan ScheduledReadTimeout = TimeSpan.FromSeconds(15);
 
         public ShiftChecker(
             BrowserSession browserSession,
             AppConfig config,
             ShiftRulesStore shiftRulesStore,
             Action<string> queueNotification,
-            Action<string, bool> queueConfirmation)
+            Action<string, bool> queueConfirmation,
+            ShiftReminderService? reminders = null,
+            TimeSpan? confirmationRecheckDelay = null)
         {
             _browserSession = browserSession;
             _config = config;
             _shiftRulesStore = shiftRulesStore;
             _queueNotification = queueNotification;
             _queueConfirmation = queueConfirmation;
+            _reminders = reminders;
+            _confirmationRecheckDelay = confirmationRecheckDelay ?? TimeSpan.FromSeconds(60);
         }
 
         public void CheckForShifts()
@@ -59,6 +67,8 @@ namespace GymBeamShiftsControllerX.Services
                     return tableRows.Count > 0;
                 });
                 Logger.Log("Таблица смен обновлена и содержит записи.");
+
+                SyncScheduledShifts(driver);
 
                 var shiftList = CollectShiftsAcrossPages(driver, wait);
 
@@ -181,6 +191,11 @@ namespace GymBeamShiftsControllerX.Services
                             return;
                         }
 
+                        if (!ConfirmShiftScheduled(driver, shift))
+                        {
+                            return;
+                        }
+
                         _queueConfirmation(message, isWeekendOrHoliday);
                         SelectAllShiftsPerPage(wait);
                         shiftRegistered = true;
@@ -193,6 +208,139 @@ namespace GymBeamShiftsControllerX.Services
                     return;
                 }
             }
+        }
+
+        private bool ConfirmShiftScheduled(IWebDriver driver, ShiftEntry shift)
+        {
+            if (IsShiftScheduled(driver, shift))
+            {
+                return true;
+            }
+
+            Logger.Log(
+                "Зміна ще не з'явилася в «Moje naplánované zmeny». "
+                + $"Повторна перевірка через {_confirmationRecheckDelay.TotalSeconds:0} с.");
+            Thread.Sleep(_confirmationRecheckDelay);
+
+            if (IsShiftScheduled(driver, shift))
+            {
+                return true;
+            }
+
+            Logger.Log("Зміна не з'явилася в «Moje naplánované zmeny» після двох перевірок. Вважаємо, що зміна не взята.");
+            return false;
+        }
+
+        private bool IsShiftScheduled(IWebDriver driver, ShiftEntry shift)
+        {
+            driver.Navigate().Refresh();
+            List<ShiftEntry>? scheduled = TryReadScheduledShifts(driver);
+            if (scheduled == null)
+            {
+                return false;
+            }
+
+            SyncReminders(scheduled);
+            string key = ShiftReminderService.GetShiftKey(shift);
+            return scheduled.Any(item =>
+                string.Equals(ShiftReminderService.GetShiftKey(item), key, StringComparison.Ordinal));
+        }
+
+        private void SyncScheduledShifts(IWebDriver driver)
+        {
+            if (_reminders == null)
+            {
+                return;
+            }
+
+            List<ShiftEntry>? scheduled = TryReadScheduledShifts(driver);
+            if (scheduled != null)
+            {
+                SyncReminders(scheduled);
+            }
+        }
+
+        private void SyncReminders(IReadOnlyList<ShiftEntry> scheduled)
+        {
+            if (_reminders == null)
+            {
+                return;
+            }
+
+            try
+            {
+                DateTimeOffset now = DateTimeOffset.UtcNow;
+                _reminders.Sync(scheduled, now);
+                _ = _reminders.DispatchDueAsync(now);
+            }
+            catch (SqliteException ex)
+            {
+                Logger.Log($"Помилка сховища нагадувань (код {ex.SqliteErrorCode}).");
+            }
+        }
+
+        private static List<ShiftEntry>? TryReadScheduledShifts(IWebDriver driver)
+        {
+            try
+            {
+                return ReadScheduledShifts(driver, new WebDriverWait(driver, ScheduledReadTimeout));
+            }
+            catch (WebDriverTimeoutException ex)
+            {
+                Logger.Log($"Список «Moje naplánované zmeny» не завантажився: {ex.Message}");
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Returns the planned shifts, an empty list when the table reports no data, or null when the table could not be read.
+        /// </summary>
+        private static List<ShiftEntry>? ReadScheduledShifts(IWebDriver driver, WebDriverWait wait)
+        {
+            SelectAllRowsPerPage(wait, AppConstants.ScheduledTableLengthName);
+
+            var shifts = new List<ShiftEntry>();
+            foreach (var row in driver.FindElements(By.CssSelector(AppConstants.ScheduledTableRowsSelector)))
+            {
+                var cells = row.FindElements(By.TagName("td"));
+                if (cells.Count < 4)
+                {
+                    continue;
+                }
+
+                if (!DateTime.TryParseExact(
+                        cells[0].Text.Trim(),
+                        "dd.MM.yyyy",
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.None,
+                        out var parsedDate))
+                {
+                    continue;
+                }
+
+                if (!ShiftTimeParser.TryParseRange(cells[1].Text, out string timeFrom, out string timeTo))
+                {
+                    continue;
+                }
+
+                var shift = new ShiftEntry
+                {
+                    Date = parsedDate,
+                    TimeFrom = timeFrom,
+                    TimeTo = timeTo,
+                    Location = ShiftPreferences.Normalize(cells[2].Text),
+                    ShiftType = ShiftPreferences.Normalize(cells[3].Text)
+                };
+                shift.ShiftIdentifier = ShiftReminderService.GetShiftKey(shift);
+                shifts.Add(shift);
+            }
+
+            if (shifts.Count > 0 || driver.FindElements(By.CssSelector(AppConstants.ScheduledEmptyRowSelector)).Count > 0)
+            {
+                return shifts;
+            }
+
+            return null;
         }
 
         private static IWebElement WaitForPortalModal(
@@ -209,10 +357,13 @@ namespace GymBeamShiftsControllerX.Services
             return modal;
         }
 
-        private static void SelectAllShiftsPerPage(WebDriverWait wait)
+        private static void SelectAllShiftsPerPage(WebDriverWait wait) =>
+            SelectAllRowsPerPage(wait, AppConstants.InvitationsTableLengthName);
+
+        private static void SelectAllRowsPerPage(WebDriverWait wait, string selectName)
         {
             var selectElement = wait.Until(
-                ExpectedConditions.ElementToBeClickable(By.Name(AppConstants.InvitationsTableLengthName))
+                ExpectedConditions.ElementToBeClickable(By.Name(selectName))
             );
             var dropdown = new SelectElement(selectElement);
             dropdown.SelectByValue("100");
@@ -221,7 +372,7 @@ namespace GymBeamShiftsControllerX.Services
                 try
                 {
                     var currentSelect = new SelectElement(
-                        webDriver.FindElement(By.Name(AppConstants.InvitationsTableLengthName))
+                        webDriver.FindElement(By.Name(selectName))
                     );
                     return currentSelect.SelectedOption.GetAttribute("value") == "100";
                 }

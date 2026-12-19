@@ -9,6 +9,15 @@ namespace GymBeamShiftsControllerX.Models
         public BrowserSettings Browser { get; set; } = new BrowserSettings();
         public TimingSettings Timing { get; set; } = new TimingSettings();
         public ShiftRulesSettings ShiftRules { get; set; } = new ShiftRulesSettings();
+        public ReminderSettings Reminders { get; set; } = new ReminderSettings();
+    }
+
+    public class ReminderSettings
+    {
+        public bool Enabled { get; set; } = true;
+        public string LunchTime { get; set; } = "12:00";
+        public string MorningTime { get; set; } = "08:00";
+        public int FollowUpHours { get; set; } = 2;
     }
 
     public class AuthSettings

@@ -46,10 +46,17 @@ namespace GymBeamShiftsControllerX
             await using var telegram = new TelegramNotificationQueue(
                 config.Telegram, Path.Combine(runtimeDirectory, "telegram-outbox.sqlite3"));
             long browserRecipientVersion = 0;
+            using ShiftReminderService? reminders = config.Reminders.Enabled
+                ? new ShiftReminderService(
+                    Path.Combine(runtimeDirectory, "shift-reminders.sqlite3"),
+                    message => telegram.Enqueue(message, browserRecipientVersion),
+                    config.Reminders)
+                : null;
             var shiftChecker = new ShiftChecker(
                 browserSession, config, shiftRulesStore,
                 message => _ = telegram.Enqueue(message, browserRecipientVersion),
-                (message, important) => telegram.EnqueueConfirmation(message, important, config.Timing, browserRecipientVersion));
+                (message, important) => telegram.EnqueueConfirmation(message, important, config.Timing, browserRecipientVersion),
+                reminders);
             var adminWeb = new AdminWebServer(
                 config,
                 shiftRulesStore,

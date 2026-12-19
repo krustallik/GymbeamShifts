@@ -25,5 +25,9 @@
         public const string LunchNoRadioId = "lunch_no";
         public const string LunchYesRadioId = "lunch_yes";
         public const string SubscribeSubmitButtonId = "subscribe_submit";
+
+        public const string ScheduledTableLengthName = "scheduled_shifts_table_length";
+        public const string ScheduledTableRowsSelector = "#scheduled_shifts_table tbody tr";
+        public const string ScheduledEmptyRowSelector = "#scheduled_shifts_table .dataTables_empty";
     }
 }

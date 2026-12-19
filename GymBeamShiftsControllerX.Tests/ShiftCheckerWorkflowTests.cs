@@ -192,8 +192,8 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
             "true",
             _driver.ExecuteScript("return sessionStorage.getItem('refreshedAfterFirstConfirmation');"));
         Assert.Equal(
-            "true",
-            _driver.ExecuteScript("return sessionStorage.getItem('immediateReselect');"));
+            "100",
+            _driver.ExecuteScript("return document.querySelector(\"select[name='invitations_table_length']\").value;"));
     }
 
     [Fact]
@@ -485,6 +485,64 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
         Assert.Null(_driver.ExecuteScript("return sessionStorage.getItem('selectedShift')"));
     }
 
+    [Fact]
+    public void CheckForShifts_SendsSuccessMessageOnlyAfterShiftAppearsInPlannedListOnSecondCheck()
+    {
+        DateTime shiftDate = GetFutureSaturday();
+        var messages = new List<string>();
+        NavigateToScenario(
+            CreateScenarioHtml(CreateShiftRow(shiftDate, "23:00", "Delayed User")),
+            bookingVisibleAfterReloads: 2);
+        var checker = CreateChecker(
+            takeLunch: false,
+            importantShiftNotificationCount: 1,
+            sendTelegramMessage: messages.Add);
+
+        checker.CheckForShifts();
+
+        Assert.Single(messages);
+        Assert.Contains("Тип зміни: Delayed User", messages[0]);
+        Assert.Equal("1", _driver.ExecuteScript("return sessionStorage.getItem('subscribeClicks')")?.ToString());
+    }
+
+    [Fact]
+    public void CheckForShifts_ReportsNothingWhenShiftIsMissingAfterTwoChecksAndDoesNotRebook()
+    {
+        DateTime shiftDate = GetFutureSaturday();
+        var messages = new List<string>();
+        NavigateToScenario(
+            CreateScenarioHtml(CreateShiftRow(shiftDate, "23:00", "Lost User")),
+            bookingVisibleAfterReloads: 3);
+        var checker = CreateChecker(takeLunch: false, sendTelegramMessage: messages.Add);
+
+        checker.CheckForShifts();
+
+        Assert.Empty(messages);
+        Assert.Equal("1", _driver.ExecuteScript("return sessionStorage.getItem('subscribeClicks')")?.ToString());
+    }
+
+    [Fact]
+    public void ReadScheduledShifts_ParsesPlannedShiftsFromPortalMarkup()
+    {
+        string fixturePath = Path.Combine(
+            TestPathHelper.GetWorkspaceRoot(),
+            "GymBeamShiftsControllerX.Tests",
+            "Fixtures",
+            "scheduled-shifts.html");
+        _driver.Navigate().GoToUrl(new Uri(fixturePath).AbsoluteUri);
+
+        var shifts = (List<ShiftEntry>?)ReflectionTestHelper.GetStaticMethod(typeof(ShiftChecker), "ReadScheduledShifts")
+            .Invoke(null, new object[] { _driver, new OpenQA.Selenium.Support.UI.WebDriverWait(_driver, TimeSpan.FromSeconds(5)) });
+
+        Assert.NotNull(shifts);
+        Assert.Equal(10, shifts!.Count);
+        Assert.Equal(new DateTime(2026, 12, 28), shifts[1].Date);
+        Assert.Equal("08:30", shifts[1].TimeFrom);
+        Assert.Equal("16:30", shifts[1].TimeTo);
+        Assert.Contains("B2B", shifts[1].ShiftType);
+        Assert.Contains("CTP2", shifts[1].Location);
+    }
+
     private ShiftChecker CreateChecker(
         bool takeLunch,
         Dictionary<string, List<string>>? weekdayTimes = null,
@@ -545,15 +603,54 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
             {
                 if (!important || importantShiftNotificationCount > 0)
                     sendTelegramMessage?.Invoke(message);
-            });
+            },
+            confirmationRecheckDelay: TimeSpan.Zero);
     }
 
-    private void NavigateToScenario(string html)
+    private void NavigateToScenario(string html, int bookingVisibleAfterReloads = 1)
     {
+        html = html.Replace("</body>", BuildBookingFragment(bookingVisibleAfterReloads) + "</body>");
         string path = Path.Combine(_temporaryDirectory, $"scenario-{Guid.NewGuid():N}.html");
         File.WriteAllText(path, html);
         _driver.Navigate().GoToUrl(new Uri(path).AbsoluteUri);
     }
+
+    /// <summary>
+    /// Adds the «Moje naplánované zmeny» table. A shift confirmed in the scenario shows up there
+    /// after <paramref name="bookingVisibleAfterReloads"/> page loads, which models the portal's delay.
+    /// </summary>
+    private static string BuildBookingFragment(int bookingVisibleAfterReloads) => $$"""
+            <select name='scheduled_shifts_table_length'><option value='10'>10</option><option value='100'>100</option></select>
+            <table id='scheduled_shifts_table'>
+              <thead><tr><th>Dátum</th><th>Čas</th><th>Miesto</th><th>Typ zmeny</th><th>Obed</th><th></th></tr></thead>
+              <tbody id='scheduledRows'><tr><td colspan='6' class='dataTables_empty'>No data available in table</td></tr></tbody>
+            </table>
+            <script>
+              let selectedRowCells = [];
+              const bookingVisibleAfterReloads = {{bookingVisibleAfterReloads}};
+              document.addEventListener('click', event => {
+                const shiftButton = event.target.closest('button.subscribe_shift');
+                if (shiftButton) {
+                  selectedRowCells = [...shiftButton.closest('tr').cells].slice(0, 4).map(cell => cell.textContent.trim());
+                }
+                if (event.target.id === 'subscribe_submit') {
+                  const booked = JSON.parse(sessionStorage.getItem('bookedRows') || '[]');
+                  const cells = selectedRowCells.map(text => `<td>${text}</td>`).join('');
+                  booked.push(`<tr>${cells}<td></td><td></td></tr>`);
+                  sessionStorage.setItem('bookedRows', JSON.stringify(booked));
+                  sessionStorage.setItem('reloadsAfterBooking', '0');
+                }
+              }, true);
+              const bookedRows = JSON.parse(sessionStorage.getItem('bookedRows') || '[]');
+              if (bookedRows.length > 0) {
+                const reloads = Number(sessionStorage.getItem('reloadsAfterBooking') || '0') + 1;
+                sessionStorage.setItem('reloadsAfterBooking', String(reloads));
+                if (reloads >= bookingVisibleAfterReloads) {
+                  document.getElementById('scheduledRows').innerHTML = bookedRows.join('');
+                }
+              }
+            </script>
+            """;
 
     private static string CreateScenarioHtml(string initialRows)
     {
