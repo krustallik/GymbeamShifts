@@ -106,7 +106,7 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
 
         Assert.Equal(
             "1",
-            _driver.ExecuteScript("return sessionStorage.getItem('subscribeClicks');"));
+            _driver.ExecuteScript("return localStorage.getItem('subscribeClicks');"));
     }
 
     [Fact]
@@ -191,7 +191,7 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
             new Uri(_driver.Url).Fragment);
         Assert.Equal(
             "true",
-            _driver.ExecuteScript("return sessionStorage.getItem('refreshedAfterFirstConfirmation');"));
+            _driver.ExecuteScript("return localStorage.getItem('refreshedAfterFirstConfirmation');"));
         Assert.Equal(
             "100",
             _driver.ExecuteScript("return document.querySelector(\"select[name='invitations_table_length']\").value;"));
@@ -222,7 +222,7 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
             new Uri(_driver.Url).Fragment);
         Assert.Equal(
             "5",
-            _driver.ExecuteScript("return sessionStorage.getItem('maxVisitedPage');"));
+            _driver.ExecuteScript("return localStorage.getItem('maxVisitedPage');"));
     }
 
     [Fact]
@@ -246,7 +246,7 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
             new Uri(_driver.Url).Fragment);
         Assert.Equal(
             "2",
-            _driver.ExecuteScript("return sessionStorage.getItem('maxVisitedPage');"));
+            _driver.ExecuteScript("return localStorage.getItem('maxVisitedPage');"));
     }
 
     [Fact]
@@ -327,7 +327,7 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
             "<button id='cookies-consent-essential' onclick='this.remove()'>Accept cookies</button>",
             """
             <script>
-              if (!sessionStorage.getItem('cookieAccepted')) {
+              if (!localStorage.getItem('cookieAccepted')) {
                 const overlay = document.createElement('div');
                 overlay.id = 'cookie-overlay';
                 overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:white';
@@ -335,7 +335,7 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
                 setTimeout(() => {
                   overlay.innerHTML = '<button id="cookies-consent-essential">Accept cookies</button>';
                   overlay.firstChild.onclick = () => {
-                    sessionStorage.setItem('cookieAccepted', 'true');
+                    localStorage.setItem('cookieAccepted', 'true');
                     overlay.remove();
                   };
                 }, 6500);
@@ -417,7 +417,7 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
             preferredLocations: new() { "CTP2 - whs - letisko", "Rastislavova" },
             excludedTypes: new() { " ctp2  EXPORT " },
             excludedLocations: new() { "CTP2 - whs - letisko" }).CheckForShifts();
-        Assert.Equal("allowed", _driver.ExecuteScript("return sessionStorage.getItem('selectedShift')"));
+        Assert.Equal("allowed", _driver.ExecuteScript("return localStorage.getItem('selectedShift')"));
     }
 
     [Fact]
@@ -429,7 +429,7 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
         NavigateToScenario(CreateScenarioHtml(rows));
         CreateChecker(false, preferredTypes: new() { "CTP2 Export" },
             preferredLocations: new() { "Rastislavova" }).CheckForShifts();
-        string? selected = (string?)_driver.ExecuteScript("return sessionStorage.getItem('selectedShift')");
+        string? selected = (string?)_driver.ExecuteScript("return localStorage.getItem('selectedShift')");
         if (selected != "preferred-place")
         {
             Assert.Fail($"selectedShift = {selected ?? "null"}{BotDiagnostics()}");
@@ -447,7 +447,7 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
         NavigateToScenario(CreateScenarioHtml(rows));
         CreateChecker(false, startTimesToSkip: new() { "14:00" }, weekendStartTimes: new() { "14:00" })
             .CheckForShifts();
-        Assert.Equal("allowed-minute", _driver.ExecuteScript("return sessionStorage.getItem('selectedShift')"));
+        Assert.Equal("allowed-minute", _driver.ExecuteScript("return localStorage.getItem('selectedShift')"));
     }
 
     [Fact]
@@ -477,7 +477,7 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
             weekendStartTimes: new() { "22:00" }, includedWeekdays: new() { "Monday" },
             holidays: holiday ? new() { date.ToString("yyyy-MM-dd") } : null,
             sendTelegramMessage: _ => { }).CheckForShifts();
-        string? selected = (string?)_driver.ExecuteScript("return sessionStorage.getItem('selectedShift')");
+        string? selected = (string?)_driver.ExecuteScript("return localStorage.getItem('selectedShift')");
         if (selected != expected)
         {
             Assert.Fail($"selectedShift = {selected ?? "null"}, expected {expected}{BotDiagnostics()}");
@@ -495,7 +495,7 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
             includedWeekdays: excludeDate ? new() { "Monday" } : new() { "Friday" },
             excludedDates: excludeDate ? new() { date.ToString("yyyy-MM-dd") } : null,
             sendTelegramMessage: _ => throw new InvalidOperationException("Must not register")).CheckForShifts();
-        Assert.Null(_driver.ExecuteScript("return sessionStorage.getItem('selectedShift')"));
+        Assert.Null(_driver.ExecuteScript("return localStorage.getItem('selectedShift')"));
     }
 
     [Fact]
@@ -515,7 +515,7 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
 
         Assert.Single(messages);
         Assert.Contains("Тип зміни: Delayed User", messages[0]);
-        Assert.Equal("1", _driver.ExecuteScript("return sessionStorage.getItem('subscribeClicks')")?.ToString());
+        Assert.Equal("1", _driver.ExecuteScript("return localStorage.getItem('subscribeClicks')")?.ToString());
     }
 
     [Fact]
@@ -531,7 +531,7 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
         checker.CheckForShifts();
 
         Assert.Empty(messages);
-        Assert.Equal("1", _driver.ExecuteScript("return sessionStorage.getItem('subscribeClicks')")?.ToString());
+        Assert.Equal("1", _driver.ExecuteScript("return localStorage.getItem('subscribeClicks')")?.ToString());
     }
 
     [Fact]
@@ -647,17 +647,17 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
                   selectedRowCells = [...shiftButton.closest('tr').cells].slice(0, 4).map(cell => cell.textContent.trim());
                 }
                 if (event.target.id === 'subscribe_submit') {
-                  const booked = JSON.parse(sessionStorage.getItem('bookedRows') || '[]');
+                  const booked = JSON.parse(localStorage.getItem('bookedRows') || '[]');
                   const cells = selectedRowCells.map(text => `<td>${text}</td>`).join('');
                   booked.push(`<tr>${cells}<td></td><td></td></tr>`);
-                  sessionStorage.setItem('bookedRows', JSON.stringify(booked));
-                  sessionStorage.setItem('reloadsAfterBooking', '0');
+                  localStorage.setItem('bookedRows', JSON.stringify(booked));
+                  localStorage.setItem('reloadsAfterBooking', '0');
                 }
               }, true);
-              const bookedRows = JSON.parse(sessionStorage.getItem('bookedRows') || '[]');
+              const bookedRows = JSON.parse(localStorage.getItem('bookedRows') || '[]');
               if (bookedRows.length > 0) {
-                const reloads = Number(sessionStorage.getItem('reloadsAfterBooking') || '0') + 1;
-                sessionStorage.setItem('reloadsAfterBooking', String(reloads));
+                const reloads = Number(localStorage.getItem('reloadsAfterBooking') || '0') + 1;
+                localStorage.setItem('reloadsAfterBooking', String(reloads));
                 if (reloads >= bookingVisibleAfterReloads) {
                   document.getElementById('scheduledRows').innerHTML = bookedRows.join('');
                 }
@@ -688,8 +688,8 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
               <script>
                 let selectedUser = '';
                 function subscribe(user) {
-                  const clickCount = Number(sessionStorage.getItem('subscribeClicks') || '0');
-                  sessionStorage.setItem('subscribeClicks', String(clickCount + 1));
+                  const clickCount = Number(localStorage.getItem('subscribeClicks') || '0');
+                  localStorage.setItem('subscribeClicks', String(clickCount + 1));
                   selectedUser = user;
                   document.getElementById('shiftTitle').textContent = user;
                   document.getElementById('modal_subscribe').style.display = 'block';
@@ -774,8 +774,8 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
                 function goToPage(page) {
                   if (page < 1 || page > pages.length) return;
                   currentPage = page;
-                  const maxVisited = Number(sessionStorage.getItem('maxVisitedPage') || '1');
-                  sessionStorage.setItem('maxVisitedPage', String(Math.max(maxVisited, page)));
+                  const maxVisited = Number(localStorage.getItem('maxVisitedPage') || '1');
+                  localStorage.setItem('maxVisitedPage', String(Math.max(maxVisited, page)));
                   render();
                 }
 
@@ -831,7 +831,7 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
                 let confirmedInThisDocument = false;
                 function trackPageSizeSelection(select) {
                   if (confirmedInThisDocument && select.value === '100') {
-                    sessionStorage.setItem('immediateReselect', 'true');
+                    localStorage.setItem('immediateReselect', 'true');
                   }
                 }
                 function subscribe(user) {
@@ -847,7 +847,7 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
                   document.getElementById('modal_subscribe').style.display = 'none';
                 }
                 if (location.hash.startsWith('#step-1-')) {
-                  sessionStorage.setItem('refreshedAfterFirstConfirmation', 'true');
+                  localStorage.setItem('refreshedAfterFirstConfirmation', 'true');
                   document.getElementById('shiftRows').innerHTML = `{{secondRow}}`;
                 } else if (location.hash.startsWith('#completed-')) {
                   document.getElementById('shiftRows').innerHTML = '<tr><td>completed</td></tr>';
@@ -871,7 +871,7 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
         return $$"""
             <tr>
               <td>{{dateText}}</td><td>{{timeFrom}} - {{timeTo}}</td><td>{{location}}</td><td>{{user}}</td>
-              <td><button class='subscribe_shift' data-id='{{shiftIdentifier}}' onclick="sessionStorage.setItem('selectedShift','{{shiftIdentifier}}');subscribe('{{user}}')">Join</button></td>
+              <td><button class='subscribe_shift' data-id='{{shiftIdentifier}}' onclick="localStorage.setItem('selectedShift','{{shiftIdentifier}}');subscribe('{{user}}')">Join</button></td>
             </tr>
             """;
     }
@@ -892,7 +892,7 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
                 + "rowTexts: [...document.querySelectorAll('#invitations_table tbody tr')].slice(0, 5).map(r => r.innerText.trim()), "
                 + "cookieButton: !!document.getElementById('cookies-consent-essential'), "
                 + "overlay: !!document.getElementById('cookie-overlay'), "
-                + "sessionStorage: Object.fromEntries(Object.keys(sessionStorage).map(k => [k, sessionStorage.getItem(k)]))})")!;
+                + "localStorage: Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)]))})")!;
         }
         catch (Exception ex)
         {
