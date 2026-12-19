@@ -31,6 +31,7 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
         var service = ChromeDriverService.CreateDefaultService();
         service.HideCommandPromptWindow = true;
         _driver = new ChromeDriver(service, options);
+        _botLogOffset = BotLogLength();
     }
 
     [Theory]
@@ -345,7 +346,11 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
 
         CreateChecker(takeLunch: false).CheckForShifts();
 
-        Assert.Empty(_driver.FindElements(By.Id("cookie-overlay")));
+        int overlays = _driver.FindElements(By.Id("cookie-overlay")).Count;
+        if (overlays != 0)
+        {
+            Assert.Fail($"cookie-overlay count = {overlays}{BotDiagnostics()}");
+        }
         Assert.Equal("#completed-lunch_no-Cookie%20Overlay%20User", new Uri(_driver.Url).Fragment);
     }
 
@@ -424,7 +429,11 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
         NavigateToScenario(CreateScenarioHtml(rows));
         CreateChecker(false, preferredTypes: new() { "CTP2 Export" },
             preferredLocations: new() { "Rastislavova" }).CheckForShifts();
-        Assert.Equal("preferred-place", _driver.ExecuteScript("return sessionStorage.getItem('selectedShift')"));
+        string? selected = (string?)_driver.ExecuteScript("return sessionStorage.getItem('selectedShift')");
+        if (selected != "preferred-place")
+        {
+            Assert.Fail($"selectedShift = {selected ?? "null"}{BotDiagnostics()}");
+        }
     }
 
     [Fact]
@@ -468,7 +477,11 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
             weekendStartTimes: new() { "22:00" }, includedWeekdays: new() { "Monday" },
             holidays: holiday ? new() { date.ToString("yyyy-MM-dd") } : null,
             sendTelegramMessage: _ => { }).CheckForShifts();
-        Assert.Equal(expected, _driver.ExecuteScript("return sessionStorage.getItem('selectedShift')"));
+        string? selected = (string?)_driver.ExecuteScript("return sessionStorage.getItem('selectedShift')");
+        if (selected != expected)
+        {
+            Assert.Fail($"selectedShift = {selected ?? "null"}, expected {expected}{BotDiagnostics()}");
+        }
     }
 
     [Theory]
@@ -861,6 +874,62 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
               <td><button class='subscribe_shift' data-id='{{shiftIdentifier}}' onclick="sessionStorage.setItem('selectedShift','{{shiftIdentifier}}');subscribe('{{user}}')">Join</button></td>
             </tr>
             """;
+    }
+
+    private long _botLogOffset;
+
+    /// <summary>
+    /// Page state and the bot log lines written during this test. Shown only in failure messages.
+    /// </summary>
+    private string BotDiagnostics()
+    {
+        string pageState;
+        try
+        {
+            pageState = (string)_driver.ExecuteScript(
+                "return JSON.stringify({url: location.href, readyState: document.readyState, "
+                + "invitationRows: document.querySelectorAll('#invitations_table tbody tr').length, "
+                + "rowTexts: [...document.querySelectorAll('#invitations_table tbody tr')].slice(0, 5).map(r => r.innerText.trim()), "
+                + "cookieButton: !!document.getElementById('cookies-consent-essential'), "
+                + "overlay: !!document.getElementById('cookie-overlay'), "
+                + "sessionStorage: Object.fromEntries(Object.keys(sessionStorage).map(k => [k, sessionStorage.getItem(k)]))})")!;
+        }
+        catch (Exception ex)
+        {
+            pageState = $"unavailable: {ex.GetType().Name}";
+        }
+
+        return $"{Environment.NewLine}page state: {pageState}{Environment.NewLine}bot log since test start:{Environment.NewLine}{ReadBotLogSinceStart()}";
+    }
+
+    private static long BotLogLength()
+    {
+        try
+        {
+            string path = Logger.GetLogFilePath();
+            return File.Exists(path) ? new FileInfo(path).Length : 0;
+        }
+        catch (IOException)
+        {
+            return 0;
+        }
+    }
+
+    private string ReadBotLogSinceStart()
+    {
+        try
+        {
+            using var stream = new FileStream(
+                Logger.GetLogFilePath(), FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            stream.Seek(Math.Min(_botLogOffset, stream.Length), SeekOrigin.Begin);
+            using var reader = new StreamReader(stream);
+            string text = reader.ReadToEnd();
+            return text.Length > 6000 ? text[^6000..] : text;
+        }
+        catch (IOException ex)
+        {
+            return $"log unavailable: {ex.Message}";
+        }
     }
 
     private static DateTime GetFutureSaturday()
