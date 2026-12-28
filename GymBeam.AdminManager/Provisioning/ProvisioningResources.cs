@@ -16,6 +16,11 @@ public sealed class ProvisioningResources(
         ProvisioningSpec spec,
         CancellationToken cancellationToken = default)
     {
+        if (instances.Exists(spec))
+        {
+            return ResourceResult.Failure("instance_exists");
+        }
+
         try
         {
             string root = Path.GetPathRoot(Path.GetFullPath(instancesRoot))!;
@@ -29,7 +34,10 @@ public sealed class ProvisioningResources(
             return ResourceResult.Failure("storage_unavailable");
         }
 
-        return await docker.CheckCapacityAsync(cancellationToken);
+        ResourceResult container = await docker.CheckNameIsFreeAsync(spec, cancellationToken);
+        return container.Succeeded
+            ? await docker.CheckCapacityAsync(cancellationToken)
+            : container;
     }
 
     public Task<ResourceResult> CreateFilesAsync(

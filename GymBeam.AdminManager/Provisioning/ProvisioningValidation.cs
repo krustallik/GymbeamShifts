@@ -14,6 +14,8 @@ public static partial class ProvisioningValidation
         ArgumentNullException.ThrowIfNull(request);
         if (!Identifier().IsMatch(request.BotId)
             || !Identifier().IsMatch(request.Subdomain)
+            || !request.BotId.StartsWith("bot", StringComparison.Ordinal)
+            || !string.Equals(request.Subdomain, request.BotId, StringComparison.Ordinal)
             || ReservedIdentifiers.Contains(request.BotId)
             || ReservedIdentifiers.Contains(request.Subdomain)
             || string.IsNullOrWhiteSpace(request.DisplayName)

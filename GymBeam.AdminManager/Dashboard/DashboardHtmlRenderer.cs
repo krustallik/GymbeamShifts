@@ -41,9 +41,8 @@ public static class DashboardHtmlRenderer
                 <div class="toolbar"><h2>Bot instances</h2><div><span class="storage-placeholder"></span> <span class="bot-count">Managed bots</span> <button type="button" id="message-all">Send message to all</button></div></div>
                 <details><summary>+ Provision a new bot</summary>
                   <form class="provision-form" autocomplete="off"><div class="form-grid">
-                    <label>Bot ID <input name="botId" required pattern="[a-z][a-z0-9-]{0,62}[a-z0-9]|[a-z]" aria-describedby="bot-id-hint bot-id-error"><span class="field-hint" id="bot-id-hint">Lowercase letters, numbers and hyphens only. Example: bot-ihor</span><span class="field-error" id="bot-id-error"></span></label>
+                    <label>Bot ID <input name="botId" required pattern="bot[a-z0-9\-]{0,59}[a-z0-9]|bot" aria-describedby="bot-id-hint bot-id-error"><span class="field-hint" id="bot-id-hint">Starts with "bot"; lowercase letters, numbers and hyphens. It is also the web address. Example: bot-ihor</span><span class="field-error" id="bot-id-error"></span></label>
                     <label>Display name <input name="displayName" required maxlength="100"></label>
-                    <label>Subdomain <input name="subdomain" required pattern="[a-z][a-z0-9-]{0,62}[a-z0-9]|[a-z]" aria-describedby="subdomain-hint subdomain-error"><span class="field-hint" id="subdomain-hint">Enter only the prefix, not the full address. Example: bot-ihor → bot-ihor.mapa-svietidiel.sk</span><span class="field-error" id="subdomain-error"></span></label>
                     <label>Bot admin username <input name="botAdminUsername" required autocomplete="off"></label>
                     <label>Bot admin password <input type="password" name="botAdminPassword" required autocomplete="new-password"></label>
                     <label>Bot admin token <input type="password" name="botAdminToken" required autocomplete="new-password"><span class="field-hint">A unique random secret used to sign login sessions. Generate with: openssl rand -base64 32</span></label>
@@ -199,7 +198,7 @@ public static class DashboardHtmlRenderer
               }
             });
             document.addEventListener('input',event=>{
-              const input=event.target.closest('.provision-form input[name="botId"],.provision-form input[name="subdomain"]');
+              const input=event.target.closest('.provision-form input[name="botId"]');
               if(!input)return;
               input.value=input.value.toLowerCase().replace(/_/g,'-');
               input.classList.remove('input-invalid');
@@ -241,8 +240,8 @@ public static class DashboardHtmlRenderer
               event.preventDefault();
               const button=form.querySelector('button[type="submit"]');
               const result=form.querySelector('.provision-result');
-              const identifierPattern=/^[a-z](?:[a-z0-9-]{0,62}[a-z0-9])?$/;
-              const identifierFields=[form.elements.botId,form.elements.subdomain];
+              const identifierPattern=/^bot(?:[a-z0-9-]{0,59}[a-z0-9])?$/;
+              const identifierFields=[form.elements.botId];
               identifierFields.forEach(input=>{
                 input.value=input.value.trim().toLowerCase();
                 input.classList.remove('input-invalid');
@@ -253,7 +252,7 @@ public static class DashboardHtmlRenderer
               if(invalidField){
                 invalidField.classList.add('input-invalid');
                 const error=invalidField.parentElement.querySelector('.field-error');
-                if(error)error.textContent='Use lowercase letters, numbers and hyphens only; do not use spaces or underscores.';
+                if(error)error.textContent='The ID must start with "bot" and use only lowercase letters, numbers and hyphens. Example: bot-ihor';
                 result.textContent='Please correct the highlighted field.';
                 invalidField.focus();
                 return;
@@ -266,15 +265,20 @@ public static class DashboardHtmlRenderer
                 const csrfResponse=await fetch('/api/auth/csrf',{credentials:'same-origin'});
                 const csrf=await csrfResponse.json();
                 const payload=Object.fromEntries(new FormData(form).entries());
+                payload.subdomain=payload.botId;
                 const response=await fetch('/api/bots/provision',{
                   method:'POST',credentials:'same-origin',
                   headers:{'Content-Type':'application/json','X-CSRF-Token':csrf.csrfToken},
                   body:JSON.stringify(payload)
                 });
                 const data=await response.json();
-                result.textContent=data.outcome==='invalid_request'
-                  ?'Some fields are invalid. Check the ID, subdomain and required credentials.'
-                  :(data.outcome||(response.ok?'Completed':'Provisioning failed'));
+                const explanations={
+                  invalid_request:'Some fields are invalid. The ID must start with "bot"; the other fields must be filled in.',
+                  already_exists:'A bot with this ID is already in the list.',
+                  instance_exists:'The server still has files of a bot with this ID. Nothing was changed. Choose another ID.',
+                  container_exists:'The server already has a container of a bot with this ID. Nothing was changed. Choose another ID.'
+                };
+                result.textContent=explanations[data.outcome]||(data.outcome||(response.ok?'Completed':'Provisioning failed'));
                 if(response.ok&&data.outcome==='succeeded'){form.reset();shouldReload=true;}
               }catch(error){result.textContent='Provisioning failed';}
               finally{

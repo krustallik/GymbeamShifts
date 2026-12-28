@@ -235,6 +235,27 @@ public class AdminWebServerPrivateLogicTests
         }
     }
 
+    [Fact]
+    public void ValidateAdminCredentials_WithoutSettingsLetsNobodyIn()
+    {
+        string? user = Environment.GetEnvironmentVariable("GYMBEAM_ADMIN_USER");
+        string? password = Environment.GetEnvironmentVariable("GYMBEAM_ADMIN_PASSWORD");
+        try
+        {
+            Environment.SetEnvironmentVariable("GYMBEAM_ADMIN_USER", null);
+            Environment.SetEnvironmentVariable("GYMBEAM_ADMIN_PASSWORD", null);
+            var method = GetStaticMethod("ValidateAdminCredentials");
+
+            Assert.False((bool)method.Invoke(null, new object[] { "admin", "change-me" })!);
+            Assert.False((bool)method.Invoke(null, new object[] { "", "" })!);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("GYMBEAM_ADMIN_USER", user);
+            Environment.SetEnvironmentVariable("GYMBEAM_ADMIN_PASSWORD", password);
+        }
+    }
+
     [Theory]
     [InlineData(null, 8080)]
     [InlineData("invalid", 8080)]

@@ -37,6 +37,8 @@ public class BotProvisioningServiceTests : IDisposable
     [InlineData("bot3", "../admin")]
     [InlineData("gymbeam-admin-manager", "manager")]
     [InlineData("caddy", "caddy")]
+    [InlineData("ihor", "ihor")]
+    [InlineData("bot3", "bodycast")]
     public async Task ProvisionAsync_InvalidOrReservedInputCreatesNothing(string botId, string subdomain)
     {
         var resources = new RecordingResources();
@@ -66,6 +68,22 @@ public class BotProvisioningServiceTests : IDisposable
 
         Assert.Equal(outcome, result.Outcome);
         Assert.Equal(["preflight"], resources.Calls);
+    }
+
+    [Theory]
+    [InlineData("instance_exists")]
+    [InlineData("container_exists")]
+    public async Task ProvisionAsync_BotThatIsAlreadyOnTheServerIsLeftAlone(string outcome)
+    {
+        var resources = new RecordingResources { FailureAt = "preflight", FailureOutcome = outcome };
+        var transactions = new InMemoryProvisioningTransactions();
+        BotProvisioningService service = CreateService(resources, new MutableRegistry(), transactions);
+
+        ProvisioningResult result = await service.ProvisionAsync(ValidRequest(), "admin", "127.0.0.1");
+
+        Assert.Equal(outcome, result.Outcome);
+        Assert.Equal(["preflight"], resources.Calls);
+        Assert.Empty(await transactions.GetPendingAsync());
     }
 
     [Theory]

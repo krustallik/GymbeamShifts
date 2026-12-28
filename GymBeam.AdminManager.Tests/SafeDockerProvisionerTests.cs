@@ -46,6 +46,20 @@ public sealed class SafeDockerProvisionerTests
         Assert.DoesNotContain("caddy", payload.RootElement.ToString(), StringComparison.OrdinalIgnoreCase);
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound, "succeeded")]
+    [InlineData(HttpStatusCode.OK, "container_exists")]
+    [InlineData(HttpStatusCode.InternalServerError, "docker_error")]
+    public async Task CheckNameIsFreeAsync_AcceptsOnlyAMissingContainer(HttpStatusCode status, string outcome)
+    {
+        var handler = new RecordingHttpMessageHandler((_, _, _) => Task.FromResult(JsonResponse("{}", status)));
+
+        ResourceResult result = await Create(handler).CheckNameIsFreeAsync(Spec());
+
+        Assert.Equal(outcome, result.Outcome);
+        Assert.Equal("/containers/gymbeam-shifts-bot3/json", Assert.Single(handler.Requests).PathAndQuery);
+    }
+
     [Fact]
     public async Task CreateAsync_AcceptsBoundedChunkedDockerCreateResponse()
     {

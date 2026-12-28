@@ -14,6 +14,12 @@ public sealed class SafeInstanceProvisioner
         _templatePath = Path.GetFullPath(templatePath);
     }
 
+    public bool Exists(ProvisioningSpec spec)
+    {
+        string path = Path.Combine(_root, spec.BotId);
+        return Directory.Exists(path) || File.Exists(path);
+    }
+
     public async Task<ResourceResult> CreateAsync(
         ProvisioningSpec spec,
         ProvisionBotRequest request,

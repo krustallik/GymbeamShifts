@@ -83,7 +83,7 @@ The workflow runs only for a push to `main` after the validation job passes. The
 
 The `test` job in `.github/workflows/ci.yml`:
 
-1. Restores and builds the .NET solution using .NET 8 and .NET 9.
+1. Restores and builds the .NET solution using .NET 10.
 2. Runs unit, integration, security, deployment, and full test passes.
 3. Verifies formatting.
 4. Creates temporary deployment fixtures from the safe examples.

@@ -1,6 +1,6 @@
 # Architecture
 
-The repository contains two .NET 8 applications that share the bot's deployment image but have separate responsibilities.
+The repository contains two .NET 10 applications that share the bot's deployment image but have separate responsibilities.
 
 ## Components
 

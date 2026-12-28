@@ -2,8 +2,7 @@
 
 ## Toolchain
 
-- .NET 8 SDK for both applications and the Admin Manager test project.
-- .NET 9 SDK for `GymBeamShiftsControllerX.Tests`.
+- .NET 10 SDK for both applications and their test projects.
 - A compatible Chrome or Chromium installation for browser workflow tests.
 - Docker Engine and Compose v2 only for the container and deployment validation steps in CI.
 

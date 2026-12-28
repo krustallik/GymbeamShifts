@@ -3,12 +3,12 @@ namespace GymBeam.AdminManager.Tests;
 public class DeploymentConfigurationTests
 {
     [Fact]
-    public void Dockerfile_BuildsStandaloneNet8AspNetImage()
+    public void Dockerfile_BuildsStandaloneNet10AspNetImage()
     {
         string dockerfile = ReadRootFile(Path.Combine("GymBeam.AdminManager", "Dockerfile"));
 
-        Assert.Contains("mcr.microsoft.com/dotnet/sdk:8.0", dockerfile);
-        Assert.Contains("mcr.microsoft.com/dotnet/aspnet:8.0", dockerfile);
+        Assert.Contains("mcr.microsoft.com/dotnet/sdk:10.0", dockerfile);
+        Assert.Contains("mcr.microsoft.com/dotnet/aspnet:10.0", dockerfile);
         Assert.Contains("GymBeam.AdminManager.csproj", dockerfile);
         Assert.Contains("chown app:app /app/data", dockerfile);
         Assert.Contains("chmod 700 /app/data", dockerfile);

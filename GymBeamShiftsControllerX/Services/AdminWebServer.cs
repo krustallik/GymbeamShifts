@@ -711,9 +711,10 @@ namespace GymBeamShiftsControllerX.Services
 
         private static byte[] SignPayload(string payloadPart)
         {
-            string secret = Environment.GetEnvironmentVariable("GYMBEAM_ADMIN_TOKEN_SECRET")
-                ?? Environment.GetEnvironmentVariable("GYMBEAM_ADMIN_PASSWORD")
-                ?? "change-this-token-secret";
+            // Without a secret nobody is signed in: a random key matches no token.
+            string secret = ReadSetting("GYMBEAM_ADMIN_TOKEN_SECRET")
+                ?? ReadSetting("GYMBEAM_ADMIN_PASSWORD")
+                ?? Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
             byte[] key = Encoding.UTF8.GetBytes(secret);
             byte[] data = Encoding.UTF8.GetBytes(payloadPart);
             using var hmac = new HMACSHA256(key);
@@ -760,10 +761,24 @@ namespace GymBeamShiftsControllerX.Services
 
         private static bool ValidateAdminCredentials(string username, string password)
         {
-            string expectedUser = Environment.GetEnvironmentVariable("GYMBEAM_ADMIN_USER") ?? "admin";
-            string expectedPass = Environment.GetEnvironmentVariable("GYMBEAM_ADMIN_PASSWORD") ?? "change-me";
-            return username == expectedUser && password == expectedPass;
+            // No built-in password: with the settings missing the panel lets nobody in.
+            string? expectedUser = ReadSetting("GYMBEAM_ADMIN_USER");
+            string? expectedPass = ReadSetting("GYMBEAM_ADMIN_PASSWORD");
+            return expectedUser != null
+                && expectedPass != null
+                && SecretsMatch(username, expectedUser) & SecretsMatch(password, expectedPass);
         }
+
+        private static string? ReadSetting(string name)
+        {
+            string? value = Environment.GetEnvironmentVariable(name);
+            return string.IsNullOrWhiteSpace(value) ? null : value;
+        }
+
+        private static bool SecretsMatch(string actual, string expected) =>
+            CryptographicOperations.FixedTimeEquals(
+                SHA256.HashData(Encoding.UTF8.GetBytes(actual)),
+                SHA256.HashData(Encoding.UTF8.GetBytes(expected)));
 
         private static List<string> ReadTodayLogLines(int limit)
         {

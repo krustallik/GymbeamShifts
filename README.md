@@ -59,7 +59,7 @@ The Admin Manager stores its registry, sessions, and audit events in JSON/JSONL 
 
 | Responsibility | Technologies |
 |---|---|
-| Applications | C#, .NET 8, ASP.NET Core minimal APIs |
+| Applications | C#, .NET 10, ASP.NET Core minimal APIs |
 | Bot interface | Server-rendered HTML, CSS, and JavaScript |
 | Portal automation | Selenium WebDriver, Chromium |
 | Tests | xUnit, Moq, Selenium workflow tests |
@@ -70,7 +70,7 @@ The Admin Manager stores its registry, sessions, and audit events in JSON/JSONL 
 
 ## Build and test
 
-Install the .NET 8 and .NET 9 SDKs. The applications target .NET 8; the shift-bot test project targets .NET 9, while the Admin Manager tests target .NET 8. Selenium workflow tests also need a compatible local Chrome or Chromium installation.
+Install the .NET 10 SDK. The applications and their tests target .NET 10. Selenium workflow tests also need a compatible local Chrome or Chromium installation.
 
 ```bash
 git clone https://github.com/krustallik/GymbeamShifts.git

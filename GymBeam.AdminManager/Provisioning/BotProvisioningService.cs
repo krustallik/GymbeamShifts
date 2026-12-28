@@ -38,18 +38,26 @@ public sealed class BotProvisioningService(
         }
 
         using IDisposable? lease = await coordinator.TryAcquireAsync(spec.BotId, cancellationToken);
-        if (lease is null || !await transactions.BeginAsync(spec, cancellationToken))
+        if (lease is null
+            || (await transactions.GetPendingAsync(cancellationToken)).Any(pending =>
+                string.Equals(pending.BotId, spec.BotId, StringComparison.OrdinalIgnoreCase)))
         {
             return new ProvisioningResult("operation_in_progress");
         }
 
+        // The journal starts only after this check: recovery removes everything a journaled bot owns, so a bot
+        // that already exists must never get there.
         ResourceResult preflight = await TryResourceAsync(
             () => resources.PreflightAsync(spec, cancellationToken));
         if (!preflight.Succeeded)
         {
-            await transactions.CompleteAsync(spec.BotId, cancellationToken);
             await audit.WriteAsync("bot.provision", preflight.Outcome, actor, spec.BotId, remoteAddress, cancellationToken);
             return new ProvisioningResult(preflight.Outcome);
+        }
+
+        if (!await transactions.BeginAsync(spec, cancellationToken))
+        {
+            return new ProvisioningResult("operation_in_progress");
         }
 
         foreach (Func<Task<ResourceResult>> step in new Func<Task<ResourceResult>>[]

@@ -37,6 +37,21 @@ public sealed class SafeDockerProvisioner(
         }
     }
 
+    public async Task<ResourceResult> CheckNameIsFreeAsync(
+        ProvisioningSpec spec,
+        CancellationToken cancellationToken = default)
+    {
+        DockerResponse response = await SendAsync(
+            HttpMethod.Get, $"/containers/{Uri.EscapeDataString(spec.ContainerName)}/json", null, cancellationToken);
+        response.Document?.Dispose();
+        return response.StatusCode switch
+        {
+            HttpStatusCode.NotFound => ResourceResult.Success(),
+            HttpStatusCode.OK => ResourceResult.Failure("container_exists"),
+            _ => ResourceResult.Failure(response.Outcome == "ok" ? "invalid_response" : response.Outcome)
+        };
+    }
+
     public async Task<ResourceResult> CreateAsync(
         ProvisioningSpec spec,
         CancellationToken cancellationToken = default)
