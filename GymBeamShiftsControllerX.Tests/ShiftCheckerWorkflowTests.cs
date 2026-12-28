@@ -13,6 +13,7 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
 {
     private readonly string _temporaryDirectory;
     private readonly ChromeDriver _driver;
+    private readonly StaticPageServer _pages;
 
     public ShiftCheckerWorkflowTests()
     {
@@ -20,6 +21,7 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
             Path.GetTempPath(),
             $"gymbeam-shift-checker-{Guid.NewGuid():N}");
         Directory.CreateDirectory(_temporaryDirectory);
+        _pages = new StaticPageServer(_temporaryDirectory);
 
         var options = new ChromeOptions();
         options.AddArgument("--headless=new");
@@ -625,7 +627,7 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
         html = html.Replace("</body>", BuildBookingFragment(bookingVisibleAfterReloads) + "</body>");
         string path = Path.Combine(_temporaryDirectory, $"scenario-{Guid.NewGuid():N}.html");
         File.WriteAllText(path, html);
-        _driver.Navigate().GoToUrl(new Uri(path).AbsoluteUri);
+        _driver.Navigate().GoToUrl(_pages.UrlOf(path));
     }
 
     /// <summary>
@@ -965,6 +967,7 @@ public sealed class ShiftCheckerWorkflowTests : IDisposable
         }
 
         _driver.Dispose();
+        _pages.Dispose();
         if (Directory.Exists(_temporaryDirectory))
         {
             Directory.Delete(_temporaryDirectory, recursive: true);
