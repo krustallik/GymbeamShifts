@@ -224,8 +224,7 @@ public class BotProvisioningServiceTests : IDisposable
         "123456:telegram-token-value-long",
         "-100123456789",
         "admin",
-        "admin password",
-        "admin token secret");
+        "admin password");
 
     public void Dispose()
     {

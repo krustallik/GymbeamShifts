@@ -23,8 +23,7 @@ public class CredentialUpdateServiceTests : IDisposable
             TelegramBotToken: null,
             TelegramChatId: "  ",
             BotAdminUser: "admin=new",
-            BotAdminPassword: "",
-            BotAdminTokenSecret: "unicode секрет");
+            BotAdminPassword: "");
 
         CredentialUpdateResult result = await service.UpdateAsync(
             "bot1", request, "admin", "127.0.0.1");
@@ -35,7 +34,7 @@ public class CredentialUpdateServiceTests : IDisposable
         Assert.Equal(3, store.Updates.Count);
         Assert.Equal("new user", store.Updates[CredentialKeys.GymBeamLogin]);
         Assert.Equal("admin=new", store.Updates[CredentialKeys.BotAdminUser]);
-        Assert.Equal("unicode секрет", store.Updates[CredentialKeys.BotAdminTokenSecret]);
+        Assert.True(store.Updates[CredentialKeys.BotAdminTokenSecret].Length >= 64);
         Assert.All(store.Updates.Values, value => Assert.DoesNotContain(value, result.ToString()));
         string audit = await File.ReadAllTextAsync(Path.Combine(_directory, "audit.jsonl"));
         Assert.DoesNotContain("new user", audit);
@@ -157,8 +156,7 @@ public class CredentialUpdateServiceTests : IDisposable
         TelegramBotToken: null,
         TelegramChatId: null,
         BotAdminUser: null,
-        BotAdminPassword: null,
-        BotAdminTokenSecret: null);
+        BotAdminPassword: null);
 
     public void Dispose()
     {

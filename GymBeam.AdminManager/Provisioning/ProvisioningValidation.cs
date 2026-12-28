@@ -23,8 +23,7 @@ public static partial class ProvisioningValidation
             || ContainsControl(request.DisplayName)
             || !Domain().IsMatch(baseDomain)
             || !ValidSecret(request.BotAdminUsername)
-            || !ValidSecret(request.BotAdminPassword)
-            || !ValidSecret(request.BotAdminToken))
+            || !ValidSecret(request.BotAdminPassword))
         {
             throw new ArgumentException("Provisioning input is invalid.", nameof(request));
         }

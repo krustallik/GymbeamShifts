@@ -112,8 +112,7 @@ public class BotRegistryIntegrationTests : IDisposable
                 TelegramBotToken: null,
                 TelegramChatId: null,
                 BotAdminUser: null,
-                BotAdminPassword: null,
-                BotAdminTokenSecret: null))
+                BotAdminPassword: null))
         };
         credentialRequest.Headers.Add("Cookie", $"{sessionCookie}; {csrfCookie}");
         credentialRequest.Headers.Add("X-CSRF-Token", csrfToken);

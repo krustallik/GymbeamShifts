@@ -63,7 +63,7 @@ public sealed class SafeInstanceProvisioner
             {
                 [CredentialKeys.BotAdminUser] = request.BotAdminUsername,
                 [CredentialKeys.BotAdminPassword] = request.BotAdminPassword,
-                [CredentialKeys.BotAdminTokenSecret] = request.BotAdminToken
+                [CredentialKeys.BotAdminTokenSecret] = BotAdminTokenSecret.Create()
             };
             string envPath = Path.Combine(instancePath, ".env");
             string serialized = CredentialEnvDocument.Parse(string.Empty).Apply(credentials).Serialize();

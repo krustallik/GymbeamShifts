@@ -11,8 +11,7 @@ public sealed record CredentialUpdateRequest(
     string? TelegramBotToken,
     string? TelegramChatId,
     string? BotAdminUser,
-    string? BotAdminPassword,
-    string? BotAdminTokenSecret);
+    string? BotAdminPassword);
 
 public sealed record CredentialUpdateResult(
     string BotId,
@@ -159,7 +158,12 @@ public sealed class CredentialUpdateService(
         Add(CredentialKeys.TelegramChatId, request.TelegramChatId);
         Add(CredentialKeys.BotAdminUser, request.BotAdminUser);
         Add(CredentialKeys.BotAdminPassword, request.BotAdminPassword);
-        Add(CredentialKeys.BotAdminTokenSecret, request.BotAdminTokenSecret);
+        if (updates.ContainsKey(CredentialKeys.BotAdminUser) || updates.ContainsKey(CredentialKeys.BotAdminPassword))
+        {
+            // Whoever is signed in with the old login has to sign in again.
+            updates[CredentialKeys.BotAdminTokenSecret] = BotAdminTokenSecret.Create();
+        }
+
         return updates;
 
         void Add(string key, string? value)

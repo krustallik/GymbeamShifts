@@ -117,8 +117,10 @@ public class DashboardHtmlRendererTests
         Assert.Contains("class=\"credential-form\"", html);
         Assert.DoesNotContain("name=\"gymBeamPassword\"", html);
         Assert.DoesNotContain("name=\"telegramBotToken\"", html);
-        Assert.Contains("name=\"botAdminTokenSecret\"", html);
+        Assert.DoesNotContain("botAdminToken", html);
+        Assert.Contains("name=\"botAdminPasswordRepeat\"", html);
         Assert.Contains("Blank fields remain unchanged", html);
+        Assert.DoesNotContain("0001-01-01", DashboardHtmlRenderer.Render([item with { LastUpdatedAtUtc = DateTimeOffset.MinValue }]));
         Assert.DoesNotContain(" value=", html, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("placeholder=\"existing", html, StringComparison.OrdinalIgnoreCase);
     }
@@ -135,7 +137,8 @@ public class DashboardHtmlRendererTests
         Assert.Contains("Starts with \"bot\"; lowercase letters, numbers and hyphens", html);
         Assert.DoesNotContain("name=\"subdomain\"", html);
         Assert.Contains("payload.subdomain=payload.botId", html);
-        Assert.Contains("openssl rand -base64 32", html);
+        Assert.DoesNotContain("botAdminToken", html);
+        Assert.Contains("name=\"botAdminPasswordRepeat\" required", html);
         Assert.Contains("input.value.trim().toLowerCase()", html);
         Assert.Contains("toLowerCase().replace(/_/g,'-')", html);
         Assert.Contains("The server still has files of a bot with this ID", html);

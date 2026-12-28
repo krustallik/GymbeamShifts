@@ -16,7 +16,7 @@ public sealed class SafeInstanceProvisionerTests : IDisposable
         ProvisioningSpec spec = Spec("bot3");
         var request = new ProvisionBotRequest(
             "bot3", "Bot", "bot3", "name=value", " spaces \"quotes\" Україна ",
-            "123:token", "-100123", "admin", "päss word", "token=value");
+            "123:token", "-100123", "admin", "päss word");
 
         ResourceResult result = await provisioner.CreateAsync(spec, request);
 
@@ -27,6 +27,7 @@ public sealed class SafeInstanceProvisionerTests : IDisposable
         Assert.DoesNotContain("GYMBEAM_TELEGRAM_BOT_TOKEN", env, StringComparison.Ordinal);
         Assert.DoesNotContain("GYMBEAM_TELEGRAM_CHAT_ID", env, StringComparison.Ordinal);
         Assert.Contains("GYMBEAM_ADMIN_USER=\"admin\"", env, StringComparison.Ordinal);
+        Assert.Matches("GYMBEAM_ADMIN_TOKEN_SECRET=\"[A-Za-z0-9+/]{64}\"", env);
         Assert.Equal("{\"safe\":true}", await File.ReadAllTextAsync(Path.Combine(_root, "bot3", "appconfig.json")));
         Assert.True(Directory.Exists(Path.Combine(_root, "bot3", "runtime-data")));
     }
@@ -68,7 +69,7 @@ public sealed class SafeInstanceProvisionerTests : IDisposable
         $"gymbeam-shifts-{id}", id);
 
     private static ProvisionBotRequest Request(string id) => new(
-        id, "Bot", id, "login", "password", "telegram-token", "chat", "admin", "password", "token");
+        id, "Bot", id, "login", "password", "telegram-token", "chat", "admin", "password");
 
     public void Dispose()
     {

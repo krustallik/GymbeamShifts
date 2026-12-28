@@ -14,7 +14,7 @@ public sealed class AtomicProvisioningTransactionStoreTests : IDisposable
         ProvisioningSpec spec = ProvisioningValidation.Validate(
             new ProvisionBotRequest(
                 "bot3", "Bot Three", "bot3", "secret-login", "secret-password",
-                "secret-telegram-token", "secret-chat", "secret-admin", "secret-admin-password", "secret-admin-token"),
+                "secret-telegram-token", "secret-chat", "secret-admin", "secret-admin-password"),
             "example.test");
 
         Assert.True(await first.BeginAsync(spec));

@@ -11,8 +11,7 @@ public sealed record ProvisionBotRequest(
     string? TelegramToken,
     string? TelegramChatId,
     string BotAdminUsername,
-    string BotAdminPassword,
-    string BotAdminToken);
+    string BotAdminPassword);
 
 public sealed record ProvisioningSpec(
     string BotId,
